@@ -1,0 +1,11 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+use PaymentSim\Application\CliKernel;
+
+require __DIR__ . '/../vendor/autoload.php';
+
+$kernel = new CliKernel();
+exit($kernel->run($argv, STDIN, STDOUT));
