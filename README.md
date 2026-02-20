@@ -21,6 +21,12 @@ Interactive stdin:
 composer app
 ```
 
+Alternate start (direct script):
+
+```bash
+php bin/payment-sim
+```
+
 File input:
 
 ```bash
@@ -63,7 +69,7 @@ Stable minimum keys by output type:
 - `list`: `type`, `line`, `message`, `items`, `count`
 - `help`: `type`, `line`, `message`, `usage`, `commands`
 
-## Supported commands
+## Supported commands (Case Sensitive)
 
 - `HELP`
 - `CREATE <payment_id> <amount> <currency> <merchant_id>`
@@ -108,6 +114,26 @@ Environment variables:
 - `REVIEW_MERCHANTS` (comma-separated list, default empty)
 - Currencies: any 3-letter code is accepted (no allowlist).
 
+Configuration examples:
+
+```bash
+# One-off run with custom threshold and merchant list
+REVIEW_AMOUNT_THRESHOLD=250.00 REVIEW_MERCHANTS=MVIP,MHIGH php bin/payment-sim commands.txt
+```
+
+```bash
+# Interactive session with exported config
+export REVIEW_AMOUNT_THRESHOLD=500.00
+export REVIEW_MERCHANTS=M123,M999
+composer app
+```
+
+```bash
+# Clear custom config and use defaults again
+unset REVIEW_AMOUNT_THRESHOLD
+unset REVIEW_MERCHANTS
+```
+
 Money rules:
 
 - Amounts must be positive decimal values (zero is rejected).
@@ -129,3 +155,19 @@ Money rules:
 ```bash
 composer test
 ```
+---
+
+## AI Tooling Strategy
+
+This project reflects my latest development methodology: architecture-first design with AI operating under explicit contractual constraints.
+
+Two documents governed development:
+
+* **ARCHITECTURE.md** — the authoritative system blueprint defining domain boundaries, state-machine rules, data ownership, execution model, and the NDJSON output contract.
+* **AGENT.md** — a behavioral contract for AI coding agents, designed to prevent scope creep, silent architectural drift, and unauthorized design changes.
+
+Architecture and output semantics were defined before significant implementation began. AI-generated code was required to conform strictly to these documents and could not introduce new features, alter state transitions, or modify the output contract without corresponding documentation updates and test coverage.
+
+All meaningful behavior (state transitions, idempotency, parsing edge cases, deterministic ordering, stable output keys) was locked by tests to prevent regression.
+
+AI accelerated scaffolding and refactoring, but architectural control, tradeoff decisions, and correctness guarantees were intentionally enforced throughout.
