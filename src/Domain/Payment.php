@@ -15,13 +15,12 @@ final class Payment
         private readonly Money $money,
         private readonly string $merchantId,
         private PaymentState $state,
-        private readonly int $createdAtIndex,
     ) {
     }
 
-    public static function initiate(string $id, Money $money, string $merchantId, int $createdAtIndex): self
+    public static function initiate(string $id, Money $money, string $merchantId): self
     {
-        return new self($id, $money, $merchantId, PaymentState::INITIATED, $createdAtIndex);
+        return new self($id, $money, $merchantId, PaymentState::INITIATED);
     }
 
     public function id(): string
@@ -42,11 +41,6 @@ final class Payment
     public function state(): PaymentState
     {
         return $this->state;
-    }
-
-    public function createdAtIndex(): int
-    {
-        return $this->createdAtIndex;
     }
 
     public function voidReasonCode(): ?string

@@ -16,7 +16,7 @@ final class Money
 
     public static function from(string $amount, string $currency): self
     {
-        if (!preg_match('/^\d+(?:\.\d{1,2})?$/', $amount)) {
+        if (!self::isValidAmountString($amount)) {
             throw new InvalidArgumentException('Amount must be decimal with up to 2 places.');
         }
 
@@ -25,7 +25,12 @@ final class Money
             throw new InvalidArgumentException('Currency must be a 3-letter code.');
         }
 
-        return new self(self::normalize($amount), $currency);
+        $normalized = self::normalize($amount);
+        if (self::compareAmountStrings($normalized, '0.00') <= 0) {
+            throw new InvalidArgumentException('Amount must be positive.');
+        }
+
+        return new self($normalized, $currency);
     }
 
     public function amount(): string
@@ -45,6 +50,10 @@ final class Money
 
     public static function compareAmountStrings(string $left, string $right): int
     {
+        if (!self::isValidAmountString($left) || !self::isValidAmountString($right)) {
+            throw new InvalidArgumentException('Amount must be decimal with up to 2 places.');
+        }
+
         $leftMinor = self::toMinorString(self::normalize($left));
         $rightMinor = self::toMinorString(self::normalize($right));
 
@@ -53,6 +62,11 @@ final class Money
         }
 
         return $leftMinor <=> $rightMinor;
+    }
+
+    public static function isValidAmountString(string $amount): bool
+    {
+        return preg_match('/^\d+(?:\.\d{1,2})?$/', $amount) === 1;
     }
 
     private static function normalize(string $amount): string

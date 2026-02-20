@@ -67,6 +67,7 @@ You are an AI coding agent implementing and modifying a PHP CLI application. You
   - `type` and `message`
   - `line` when applicable
 - Keep field names stable once introduced; update tests if and only if the architecture/docs are updated accordingly.
+- Adding new output fields is allowed only if tests are updated to assert at least the minimum keys remain present and README is updated.
 
 ## Testing / verification expectations
 After any change, you MUST:

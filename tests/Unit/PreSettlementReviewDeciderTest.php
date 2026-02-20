@@ -40,4 +40,21 @@ final class PreSettlementReviewDeciderTest extends TestCase
             $decider->decide(Money::from('10.00', 'MYR'), 'M01')
         );
     }
+
+    public function testInvalidEnvironmentThresholdFallsBackToDefault(): void
+    {
+        putenv('REVIEW_AMOUNT_THRESHOLD=foo');
+        putenv('REVIEW_MERCHANTS');
+
+        try {
+            $decider = PreSettlementReviewDecider::fromEnvironment();
+        } finally {
+            putenv('REVIEW_AMOUNT_THRESHOLD');
+        }
+
+        self::assertSame(
+            PaymentState::AUTHORIZED,
+            $decider->decide(Money::from('10.00', 'MYR'), 'M01')
+        );
+    }
 }

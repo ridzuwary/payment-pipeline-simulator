@@ -54,7 +54,6 @@ final class CreateHandler implements CommandHandler
             $paymentId,
             $incomingMoney,
             $merchantId,
-            $this->repository->nextIndex(),
         );
         $this->repository->save($payment);
 

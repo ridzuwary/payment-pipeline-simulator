@@ -56,6 +56,13 @@ Each processed command emits one JSON object with at least:
 
 Default output is NDJSON (one JSON object per line). With `--pretty`, the same fields are emitted with pretty-print whitespace.
 
+Stable minimum keys by output type:
+
+- `error`: `type`, `line`, `reason`, `message`
+- `status`: `type`, `line`, `message`, `payment_id`, `state`, `amount`, `currency`, `merchant_id`
+- `list`: `type`, `line`, `message`, `items`, `count`
+- `help`: `type`, `line`, `message`, `usage`, `commands`
+
 ## Supported commands
 
 - `HELP`
@@ -99,11 +106,19 @@ Environment variables:
 
 - `REVIEW_AMOUNT_THRESHOLD` (default `1000.00`)
 - `REVIEW_MERCHANTS` (comma-separated list, default empty)
+- Currencies: any 3-letter code is accepted (no allowlist).
+
+Money rules:
+
+- Amounts must be positive decimal values (zero is rejected).
+- Amounts are normalized to 2 decimal places.
 
 ## Determinism notes
 
 - State is in-memory only for a single run.
 - For identical input and environment, NDJSON output is deterministic.
+- `LIST` returns payments in insertion order.
+- Blank lines are treated as invalid input and emit one `error` line.
 
 ## Refund behavior
 

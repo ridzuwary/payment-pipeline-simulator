@@ -8,6 +8,7 @@ use PaymentSim\Input\CommandParser;
 use PaymentSim\Input\LineReader;
 use PaymentSim\Input\LineTokenizer;
 use PaymentSim\Output\NdjsonRenderer;
+use InvalidArgumentException;
 use Throwable;
 
 final class PaymentSimulationApp
@@ -59,6 +60,13 @@ final class PaymentSimulationApp
                 'line' => $lineNo,
                 'message' => $e->getMessage(),
                 'reason' => $e->reason,
+            ]);
+        } catch (InvalidArgumentException $e) {
+            return new CommandOutcome([
+                'type' => 'error',
+                'line' => $lineNo,
+                'message' => $e->getMessage(),
+                'reason' => 'INVALID_ARGUMENTS',
             ]);
         } catch (Throwable) {
             return new CommandOutcome([

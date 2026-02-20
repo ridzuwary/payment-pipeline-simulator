@@ -16,6 +16,4 @@ interface PaymentRepository
      * @return list<Payment>
      */
     public function all(): array;
-
-    public function nextIndex(): int;
 }

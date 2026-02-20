@@ -19,6 +19,9 @@ final class PreSettlementReviewDecider
     {
         $threshold = getenv('REVIEW_AMOUNT_THRESHOLD');
         $threshold = is_string($threshold) && $threshold !== '' ? $threshold : '1000.00';
+        if (!Money::isValidAmountString($threshold)) {
+            $threshold = '1000.00';
+        }
 
         $merchantsRaw = getenv('REVIEW_MERCHANTS');
         $merchants = [];

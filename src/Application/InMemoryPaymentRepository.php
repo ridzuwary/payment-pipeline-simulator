@@ -14,8 +14,6 @@ final class InMemoryPaymentRepository implements PaymentRepository
     /** @var list<string> */
     private array $order = [];
 
-    private int $index = 0;
-
     public function get(string $paymentId): ?Payment
     {
         $payment = $this->items[$paymentId] ?? null;
@@ -40,11 +38,5 @@ final class InMemoryPaymentRepository implements PaymentRepository
         }
 
         return $payments;
-    }
-
-    public function nextIndex(): int
-    {
-        $this->index++;
-        return $this->index;
     }
 }

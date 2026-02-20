@@ -11,7 +11,7 @@ use PaymentSim\Domain\PaymentState;
 
 final class SettlementHandler implements CommandHandler
 {
-    /** @var array<string, list<string>> */
+    /** @var array<string, bool> */
     private array $batches = [];
 
     public function __construct(private readonly PaymentRepository $repository)
@@ -28,7 +28,7 @@ final class SettlementHandler implements CommandHandler
         }
 
         $batchId = $command->arguments['batch_id'];
-        $this->batches[$batchId] = $items;
+        $this->batches[$batchId] = true;
 
         return new CommandOutcome([
             'type' => 'settlement',

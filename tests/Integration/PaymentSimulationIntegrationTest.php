@@ -105,6 +105,23 @@ TXT);
         self::assertSame('CREATE_CONFLICT', $results[2]['reason']);
     }
 
+    public function testCreateIsIdempotentAcrossEquivalentDecimalFormats(): void
+    {
+        $results = $this->runCli(<<<'TXT'
+CREATE P7001 10 MYR M1
+CREATE P7001 10.0 MYR M1
+CREATE P7001 10.00 MYR M1
+STATUS P7001
+TXT);
+
+        self::assertSame('ok', $results[0]['type']);
+        self::assertSame('ok', $results[1]['type']);
+        self::assertSame('ok', $results[2]['type']);
+        self::assertSame('status', $results[3]['type']);
+        self::assertSame('10.00', $results[3]['amount']);
+        self::assertSame('INITIATED', $results[3]['state']);
+    }
+
     public function testTokenizerCommentBehavior(): void
     {
         $results = $this->runCli(<<<'TXT'
@@ -159,7 +176,7 @@ TXT);
         try {
             $exitCode = (new CliKernel())->run(['bin/payment-sim', $file], $stdin, $stdout);
             rewind($stdout);
-            $lines = array_values(array_filter(explode("\n", trim((string) stream_get_contents($stdout))), static fn (string $line): bool => $line !== ''));
+            $lines = array_values(array_filter(explode("\n", trim((string) stream_get_contents($stdout))), static fn(string $line): bool => $line !== ''));
         } finally {
             fclose($stdin);
             fclose($stdout);
@@ -179,6 +196,9 @@ TXT);
         self::assertCount(1, $results);
         self::assertSame('help', $results[0]['type']);
         self::assertArrayHasKey('commands', $results[0]);
+        self::assertArrayHasKey('usage', $results[0]);
+        self::assertArrayHasKey('message', $results[0]);
+        self::assertArrayHasKey('line', $results[0]);
     }
 
     public function testCliHelpFlagOutputsSingleHelpObjectAndExitsZero(): void
@@ -198,11 +218,25 @@ TXT);
         }
 
         self::assertSame(0, $exitCode);
-        $lines = array_values(array_filter(explode("\n", $raw), static fn (string $line): bool => $line !== ''));
+        $lines = array_values(array_filter(explode("\n", $raw), static fn(string $line): bool => $line !== ''));
         self::assertCount(1, $lines);
 
         $decoded = json_decode($lines[0], true, 512, JSON_THROW_ON_ERROR);
         self::assertSame('help', $decoded['type']);
+    }
+
+    public function testPrettyModeIsWhitespaceOnlyAndPreservesSemantics(): void
+    {
+        $input = <<<TXT
+CREATE P8801 10.00 MYR M1
+AUTHORIZE P8801
+STATUS P8801
+TXT;
+
+        $compact = $this->runCliWithArgv(['bin/payment-sim'], $input);
+        $pretty = $this->runCliWithArgv(['bin/payment-sim', '--pretty'], $input);
+
+        self::assertSame($compact, $pretty);
     }
 
     public function testAuditRejectsExtraArguments(): void
@@ -212,12 +246,97 @@ TXT);
         self::assertCount(1, $results);
         self::assertSame('error', $results[0]['type']);
         self::assertSame('INVALID_ARGUMENTS', $results[0]['reason']);
+        self::assertArrayHasKey('message', $results[0]);
+        self::assertArrayHasKey('line', $results[0]);
+    }
+
+    public function testCreateRejectsZeroAmount(): void
+    {
+        $results = $this->runCli("CREATE P1 0.00 MYR M1\n");
+
+        self::assertCount(1, $results);
+        self::assertSame('error', $results[0]['type']);
+        self::assertSame('INVALID_ARGUMENTS', $results[0]['reason']);
+    }
+
+    public function testCreateRejectsNormalizedZeroAmount(): void
+    {
+        $results = $this->runCli("CREATE P1 00.0 MYR M1\n");
+
+        self::assertCount(1, $results);
+        self::assertSame('error', $results[0]['type']);
+        self::assertSame('INVALID_ARGUMENTS', $results[0]['reason']);
+    }
+
+    public function testListIsDeterministicInInsertionOrder(): void
+    {
+        $results = $this->runCli(<<<'TXT'
+CREATE PZ 1.00 MYR M1
+CREATE PA 2.00 MYR M1
+LIST
+TXT);
+
+        self::assertSame('list', $results[2]['type']);
+        self::assertSame('PZ', $results[2]['items'][0]['payment_id']);
+        self::assertSame('PA', $results[2]['items'][1]['payment_id']);
+    }
+
+    public function testBlankLineEmitsSingleParseError(): void
+    {
+        $results = $this->runCli("\n");
+
+        self::assertCount(1, $results);
+        self::assertSame('error', $results[0]['type']);
+        self::assertSame('PARSE_ERROR', $results[0]['reason']);
+        self::assertArrayHasKey('message', $results[0]);
+        self::assertArrayHasKey('line', $results[0]);
+    }
+
+    public function testStatusIncludesStableMinimumKeys(): void
+    {
+        $results = $this->runCli(<<<'TXT'
+CREATE P9001 10.00 MYR M1
+STATUS P9001
+TXT);
+
+        self::assertSame('status', $results[1]['type']);
+        self::assertArrayHasKey('line', $results[1]);
+        self::assertArrayHasKey('message', $results[1]);
+        self::assertArrayHasKey('payment_id', $results[1]);
+        self::assertArrayHasKey('state', $results[1]);
+        self::assertArrayHasKey('amount', $results[1]);
+        self::assertArrayHasKey('currency', $results[1]);
+        self::assertArrayHasKey('merchant_id', $results[1]);
+    }
+
+    public function testListIncludesStableMinimumKeys(): void
+    {
+        $results = $this->runCli(<<<'TXT'
+CREATE P9101 1.00 MYR M1
+LIST
+TXT);
+
+        self::assertSame('list', $results[1]['type']);
+        self::assertArrayHasKey('line', $results[1]);
+        self::assertArrayHasKey('message', $results[1]);
+        self::assertArrayHasKey('items', $results[1]);
+        self::assertArrayHasKey('count', $results[1]);
     }
 
     /**
      * @return list<array<string,mixed>>
      */
     private function runCli(string $input): array
+    {
+        return $this->runCliWithArgv(['bin/payment-sim'], $input);
+    }
+
+    /**
+     * @param list<string> $argv
+     *
+     * @return list<array<string,mixed>>
+     */
+    private function runCliWithArgv(array $argv, string $input): array
     {
         $stdin = fopen('php://temp', 'rb+');
         $stdout = fopen('php://temp', 'wb+');
@@ -228,7 +347,7 @@ TXT);
         rewind($stdin);
 
         try {
-            $exitCode = (new CliKernel())->run(['bin/payment-sim'], $stdin, $stdout);
+            $exitCode = (new CliKernel())->run($argv, $stdin, $stdout);
             self::assertSame(0, $exitCode);
             rewind($stdout);
             $raw = (string) stream_get_contents($stdout);
@@ -237,11 +356,75 @@ TXT);
             fclose($stdout);
         }
 
-        $lines = array_values(array_filter(explode("\n", trim($raw)), static fn (string $line): bool => $line !== ''));
+        return $this->decodeJsonObjects($raw);
+    }
 
-        return array_map(
-            static fn (string $line): array => json_decode($line, true, 512, JSON_THROW_ON_ERROR),
-            $lines
-        );
+    /**
+     * @return list<array<string,mixed>>
+     */
+    private function decodeJsonObjects(string $raw): array
+    {
+        $objects = [];
+        $length = strlen($raw);
+        $buffer = '';
+        $depth = 0;
+        $inString = false;
+        $escaping = false;
+        $started = false;
+
+        for ($i = 0; $i < $length; $i++) {
+            $char = $raw[$i];
+
+            if (!$started) {
+                if (ctype_space($char)) {
+                    continue;
+                }
+
+                $started = true;
+            }
+
+            $buffer .= $char;
+
+            if ($inString) {
+                if ($escaping) {
+                    $escaping = false;
+                    continue;
+                }
+
+                if ($char === '\\') {
+                    $escaping = true;
+                    continue;
+                }
+
+                if ($char === '"') {
+                    $inString = false;
+                }
+
+                continue;
+            }
+
+            if ($char === '"') {
+                $inString = true;
+                continue;
+            }
+
+            if ($char === '{' || $char === '[') {
+                $depth++;
+                continue;
+            }
+
+            if ($char === '}' || $char === ']') {
+                $depth--;
+                if ($depth === 0) {
+                    /** @var array<string,mixed> $decoded */
+                    $decoded = json_decode($buffer, true, 512, JSON_THROW_ON_ERROR);
+                    $objects[] = $decoded;
+                    $buffer = '';
+                    $started = false;
+                }
+            }
+        }
+
+        return $objects;
     }
 }
